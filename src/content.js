@@ -34,11 +34,17 @@ function addDownloadButton(retryCount = 0) {
                 chrome.storage.sync.get(
                     { showSaveAs: false, fileNameFormat: 'Twitter/<year>-<month>-<userid>-<tweetid>-<imageindex>.<ext>' },
                     (options) => {
+                        console.log('存储配置:', options); // 检查存储的配置
+
                         const fileName = formatFileName(options.fileNameFormat, img, originalUrl, index);
+                        console.log('生成的文件名:', fileName); // 检查生成的文件名
+
                         chrome.runtime.sendMessage({
                             url: originalUrl,
                             fileName: fileName,
                             showSaveAs: options.showSaveAs
+                        }, response => {
+                            console.log('发送下载消息:', {url: originalUrl, fileName, showSaveAs: options.showSaveAs});
                         });
                     }
                 );
@@ -126,16 +132,24 @@ function addDownloadButtonToTweet(tweet) {
     button.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        const originalUrl = img.src.replace(/&name=\w+/, '&name=orig');
         
         chrome.storage.sync.get(
             { showSaveAs: false, fileNameFormat: 'Twitter/<year>-<month>-<userid>-<tweetid>-<imageindex>.<ext>' },
             (options) => {
+                console.log('存储配置:', options); // 检查存储的配置
+
+                const originalUrl = img.src.replace(/&name=\w+/, '&name=orig');
+                console.log('原始URL:', originalUrl); // 检查图片URL
+
                 const fileName = formatFileName(options.fileNameFormat, img, originalUrl, index);
+                console.log('生成的文件名:', fileName); // 检查生成的文件名
+
                 chrome.runtime.sendMessage({
                     url: originalUrl,
                     fileName: fileName,
                     showSaveAs: options.showSaveAs
+                }, response => {
+                    console.log('发送下载消息:', {url: originalUrl, fileName, showSaveAs: options.showSaveAs});
                 });
             }
         );
@@ -170,29 +184,37 @@ function debounce(func, wait) {
 }
 
 function formatFileName(format, img, url, imageIndex) {
+    console.log('formatFileName输入:', {
+        format,
+        imgSrc: img.src,
+        url,
+        imageIndex
+    });
+
     const now = new Date();
     const tweetContainer = img.closest('article');
     let userId = 'unknown';
     let tweetId = 'unknown';
 
     if (tweetContainer) {
-        // 尝试获取用户ID
         const userLink = tweetContainer.querySelector('a[role="link"][href^="/"]');
         if (userLink) {
             userId = userLink.href.split('/').pop();
+            console.log('提取的用户ID:', userId);
         }
 
-        // 尝试获取推文ID
         const timeElement = tweetContainer.querySelector('time');
         if (timeElement) {
             const tweetLink = timeElement.closest('a');
             if (tweetLink) {
                 tweetId = tweetLink.href.split('/').pop();
+                console.log('提取的推文ID:', tweetId);
             }
         }
     }
 
-    const ext = url.split('.').find(part => part.startsWith('format='))?.split('=')[1] || 'jpg'; // 提取纯粹的文件扩展名
+    const ext = url.split('.').find(part => part.startsWith('format='))?.split('=')[1] || 'jpg';
+    console.log('提取的文件扩展名:', ext);
 
     const replacements = {
         '<userid>': userId,
@@ -207,17 +229,22 @@ function formatFileName(format, img, url, imageIndex) {
         '<dls>': now.getSeconds().toString().padStart(2, '0'),
     };
 
+    console.log('替换变量:', replacements);
+
     let fileName = format;
     for (const [key, value] of Object.entries(replacements)) {
         fileName = fileName.replace(new RegExp(key, 'g'), value);
     }
 
+    // 确保文件名有正确的扩展名
     if (!fileName.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
         fileName += `.${ext}`;
     }
 
+    // 清理URL中可能被错误包含的媒体路径
     fileName = fileName.replace(/\.com\/media\/.*$/, '');
 
+    console.log('最终文件名:', fileName);
     return fileName;
 }
 
