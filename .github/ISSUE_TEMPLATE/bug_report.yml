@@ -1,0 +1,39 @@
+name: Extension issue
+description: Report a download, filename, order, or X compatibility problem.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for reporting an issue. Please remove personal information from screenshots and links."
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: What happened?
+      options:
+        - Download button does not appear or does nothing
+        - Downloaded filename or folder is incorrect
+        - Multi-image download order is incorrect
+        - X page compatibility problem
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and steps to reproduce
+      description: Include the X page type (timeline, post detail, search, etc.) and any error shown by Chrome.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Extension version and browser version
+      placeholder: "Extension 1.3, Chrome 151"
+    validations:
+      required: true

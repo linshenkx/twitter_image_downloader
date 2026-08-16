@@ -5,28 +5,26 @@ const translations = {
     showSaveAs: "Show \"Save As\" dialogue",
     showSaveAsDesc: "If checked, you'll be prompted to choose the save location for each download.",
     fileNameFormat: "File name format",
-    fileNameFormatDesc: "Customize the file name format using the variables below. <br><strong>Note:</strong> The file will be saved in the browser's default download location. To save to another directory, enable the \"Save As\" dialogue.",
+    fileNameFormatDesc: "Customize the file name format using the variables below. Files are saved under Chrome's default download location; include a folder such as <code>Twitter/</code> to organize them there.",
     availableVariables: "Available variables:",
     save: "Save",
     saveSuccess: "Options saved",
     restoreDefaults: "Restore Defaults",
     restoreDefaultsSuccess: "Default options restored",
-    downloadPath: "Download Path",
-    downloadPathDesc: "Set a custom download path. Leave empty to use Chrome's default download location."
+    feedback: "Report an issue on GitHub"
   },
   zh: {
     title: "Twitter 图片下载器选项",
     showSaveAs: "显示\"另存为\"对话框",
     showSaveAsDesc: "如果选中，每次下载时都会提示您选择保存位置。",
     fileNameFormat: "文件名格式",
-    fileNameFormatDesc: "使用以下变量自定义文件名格式。<br><strong>注意：</strong> 文件将保存在浏览器的默认下载目录中。要保存到其他目录，请启用“另存为”对话框。",
+    fileNameFormatDesc: "使用以下变量自定义文件名格式。文件会保存到 Chrome 默认下载目录下；可在格式中加入 <code>Twitter/</code> 这样的子文件夹进行整理。",
     availableVariables: "可用变量：",
     save: "保存",
     saveSuccess: "选项已保存",
     restoreDefaults: "恢复默认设置",
     restoreDefaultsSuccess: "已恢复默认设置",
-    downloadPath: "下载路径",
-    downloadPathDesc: "设置自定义下载路径。留空则使用Chrome默认下载位置。"
+    feedback: "在 GitHub 报告问题"
   }
 };
 
@@ -86,6 +84,7 @@ function updateLanguage(lang) {
   document.getElementById('availableVariables').textContent = translations[lang].availableVariables;
   document.getElementById('save').textContent = translations[lang].save;
   document.getElementById('restore-defaults').textContent = translations[lang].restoreDefaults;
+  document.getElementById('feedback').textContent = translations[lang].feedback;
 
   // 更新变量说明
   const variablesList = document.getElementById('variablesList');
@@ -115,14 +114,6 @@ function saveOptions() {
 }
 
 // 恢复选项
-function restoreOptions() {
-  chrome.storage.sync.get(defaultOptions, (items) => {
-    initOptions(); // 重新加载选项
-    // 可以添加恢复成功的提示
-    console.log('已恢复默认设置');
-  });
-}
-
 function restoreDefaults() {
   // 设置默认值
   document.getElementById('showSaveAs').checked = defaultOptions.showSaveAs;
@@ -139,7 +130,6 @@ function restoreDefaults() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', restoreOptions);
 document.getElementById('save').addEventListener('click', saveOptions);
 document.getElementById('restore-defaults').addEventListener('click', restoreDefaults);
 document.getElementById('en').addEventListener('click', () => updateLanguage('en'));

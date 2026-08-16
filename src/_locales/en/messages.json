@@ -4,7 +4,7 @@
         "description": "Extension name"
     },
     "extension_description": {
-        "message": "Adds a download button for Twitter & X images, allowing custom paths/filenames.",
+        "message": "Adds a download button for Twitter & X images with organized filenames and download-folder subdirectories.",
         "description": "Extension description"
     }
 }

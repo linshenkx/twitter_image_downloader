@@ -1,0 +1,46 @@
+name: Package extension release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to attach the extension ZIP to
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Read extension version
+        id: extension
+        run: echo "version=$(node -p \"require('./src/manifest.json').version\")" >> "$GITHUB_OUTPUT"
+
+      - name: Build extension ZIP
+        env:
+          ARCHIVE: twitter-image-downloader-${{ steps.extension.outputs.version }}.zip
+        run: |
+          mkdir -p dist
+          (
+            cd src
+            zip -r "../dist/$ARCHIVE" .
+          )
+          unzip -l "dist/$ARCHIVE" | grep -q 'manifest.json'
+
+      - name: Attach ZIP to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: twitter-image-downloader-${{ steps.extension.outputs.version }}.zip
+        run: gh release upload "$RELEASE_TAG" "dist/$ARCHIVE" --clobber
