@@ -25,11 +25,17 @@ jobs:
           echo "$TAG_MESSAGE" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
-      - name: Create release folder
+      - name: Package extension
+        id: package
         run: |
-          mkdir twitter_image_downloader
-          cp -r src/* twitter_image_downloader/
-          zip -r twitter_image_downloader.zip twitter_image_downloader/
+          VERSION="${GITHUB_REF_NAME#v}"
+          ARCHIVE="twitter-image-downloader-$VERSION.zip"
+          (
+            cd src
+            zip -r "../$ARCHIVE" .
+          )
+          unzip -l "$ARCHIVE" | grep -q 'manifest.json'
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
 
       - name: Create Release
         id: create_release
@@ -37,6 +43,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          files: twitter_image_downloader.zip
+          files: ${{ steps.package.outputs.archive }}
           name: Twitter Image Downloader ${{ github.ref_name }}
           body: ${{ steps.tag.outputs.message }}
