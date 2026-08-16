@@ -64,17 +64,23 @@ function addDownloadButtonToTweet(tweet) {
 
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = getButtonText();
     button.setAttribute('aria-label', getDownloadLabel());
     button.title = getDownloadLabel();
     button.className = 'twitter-image-download-btn';
+    button.innerHTML = `<svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="20"><path d="M12 3v11"></path><path d="m8 10 4 4 4-4"></path><path d="M5 17v3h14v-3"></path></svg><span>${getButtonText()}</span>`;
     button.style.cssText = `
-        block-size: 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        block-size: 26px;
+        gap: 4px;
+        inline-size: auto;
         margin: 0;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: rgb(83, 100, 113);
+        padding: 0 8px;
+        border: 1px solid rgba(29, 155, 240, 0.35);
+        border-radius: 9999px;
+        background: rgba(29, 155, 240, 0.08);
+        color: rgb(29, 155, 240);
         cursor: pointer;
         font-family: inherit;
         font-size: 13px;
@@ -88,23 +94,13 @@ function addDownloadButtonToTweet(tweet) {
         void downloadImages(images);
     });
 
-    const shareButton = Array.from(actionBar.querySelectorAll('button'))
-        .filter((element) => !element.classList.contains('twitter-image-download-btn'))
-        .at(-1);
-    let shareActionItem = shareButton;
-    while (shareActionItem?.parentElement && shareActionItem.parentElement !== actionBar) {
-        shareActionItem = shareActionItem.parentElement;
-    }
+    const actionItem = document.createElement('div');
+    actionItem.className = 'twitter-image-download-action-item';
+    actionItem.style.cssText = 'display: flex; align-self: center; align-items: center; flex: 0 0 auto; block-size: 26px; margin-inline-start: 16px;';
+    actionItem.appendChild(button);
 
-    if (shareActionItem?.parentElement === actionBar) {
-        shareActionItem.style.display = 'flex';
-        shareActionItem.style.alignItems = 'center';
-        shareActionItem.style.gap = '12px';
-        shareActionItem.style.width = 'auto';
-        shareActionItem.appendChild(button);
-    } else {
-        actionBar.appendChild(button);
-    }
+    // Keep X's native buttons adjacent; the extension action follows Share as a trailing text link.
+    actionBar.appendChild(actionItem);
     tweet.setAttribute('data-download-button', 'true');
     return true;
 }
@@ -221,6 +217,7 @@ function getButtonText() {
     const language = navigator.language || navigator.userLanguage;
     return language.startsWith('zh') ? '下载原图' : 'Download Original';
 }
+
 
 addDownloadButton();
 observeChanges();

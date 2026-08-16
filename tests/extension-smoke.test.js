@@ -15,6 +15,8 @@ function loadContentScript(chrome) {
             return {
                 tagName: tagName.toUpperCase(),
                 addEventListener() {},
+                children: [],
+                appendChild(element) { this.children.push(element); },
                 setAttribute(name, value) { this[name] = value; },
                 style: {}
             };
@@ -99,30 +101,17 @@ test('downloads media in DOM order with normalized, folder-aware filenames', asy
     ]);
 });
 
-test('keeps the text download control aligned with the native share action', () => {
+test('adds an icon-and-text download control after X native actions', () => {
     const chrome = {
         runtime: { sendMessage() {} },
         storage: { sync: { get(defaults, callback) { callback(defaults); } } }
     };
     const content = loadContentScript(chrome);
     const actionBarChildren = [];
-    const shareActionChildren = [];
-    let shareActionItem;
-    const shareButton = {
-        classList: { contains: () => false },
-        parentElement: null
-    };
     const actionBar = {
         appendChild(element) { actionBarChildren.push(element); },
-        querySelector() { return null; },
-        querySelectorAll(selector) { return selector === 'button' ? [shareButton] : []; }
+        querySelector() { return null; }
     };
-    shareActionItem = {
-        parentElement: actionBar,
-        style: {},
-        appendChild(element) { shareActionChildren.push(element); }
-    };
-    shareButton.parentElement = shareActionItem;
     const image = createImage('first', 'jpg');
     const tweet = {
         querySelector(selector) {
@@ -134,13 +123,16 @@ test('keeps the text download control aligned with the native share action', () 
     };
 
     assert.equal(content.addDownloadButtonToTweet(tweet), true);
-    assert.equal(actionBarChildren.length, 0);
-    assert.equal(shareActionChildren.length, 1);
-    assert.equal(shareActionChildren[0].tagName, 'BUTTON');
-    assert.equal(shareActionChildren[0].textContent, 'Download Original');
-    assert.equal(shareActionChildren[0]['aria-label'], 'Download original images');
-    assert.equal(shareActionItem.style.display, 'flex');
-    assert.equal(shareActionItem.style.gap, '12px');
+    assert.equal(actionBarChildren.length, 1);
+    assert.equal(actionBarChildren[0].tagName, 'DIV');
+    assert.match(actionBarChildren[0].style.cssText, /block-size: 26px/);
+    assert.match(actionBarChildren[0].style.cssText, /align-self: center/);
+    assert.match(actionBarChildren[0].style.cssText, /margin-inline-start: 16px/);
+    assert.equal(actionBarChildren[0].children[0]['aria-label'], 'Download original images');
+    assert.match(actionBarChildren[0].children[0].innerHTML, /<svg/);
+    assert.match(actionBarChildren[0].children[0].innerHTML, /stroke="currentColor"/);
+    assert.match(actionBarChildren[0].children[0].innerHTML, /Download Original/);
+    assert.match(actionBarChildren[0].children[0].style.cssText, /border-radius: 9999px/);
 });
 
 test('background starts a download with a relative forward-slash path', () => {
