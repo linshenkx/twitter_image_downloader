@@ -5,67 +5,6 @@ const DEFAULT_DOWNLOAD_OPTIONS = {
     fileNameFormat: 'Twitter/<year>-<month>_<userid>_<tweetid>_<imageindex>.<ext>'
 };
 
-const DOWNLOAD_BUTTON_STYLE_ID = 'twitter-image-download-button-style';
-
-function ensureDownloadButtonStyles() {
-    if (document.getElementById(DOWNLOAD_BUTTON_STYLE_ID)) return;
-
-    const style = document.createElement('style');
-    style.id = DOWNLOAD_BUTTON_STYLE_ID;
-    style.textContent = `
-        .twitter-image-download-btn {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            inline-size: 20px;
-            block-size: 20px;
-            margin: 0 7px;
-            padding: 0;
-            border: 0;
-            border-radius: 9999px;
-            background: transparent;
-            color: rgb(83, 100, 113);
-            cursor: pointer;
-        }
-
-        .twitter-image-download-btn::before {
-            position: absolute;
-            inset: -7px;
-            border-radius: inherit;
-            background: transparent;
-            content: "";
-            transition: background-color 150ms ease;
-        }
-
-        .twitter-image-download-btn:hover::before {
-            background: rgba(29, 155, 240, 0.1);
-        }
-
-        .twitter-image-download-btn:focus-visible::before {
-            outline: 2px solid rgb(29, 155, 240);
-            outline-offset: 2px;
-        }
-
-        .twitter-image-download-btn:active::before {
-            background: rgba(29, 155, 240, 0.18);
-        }
-
-        .twitter-image-download-btn svg {
-            position: relative;
-            inline-size: 18px;
-            block-size: 18px;
-            fill: none;
-            pointer-events: none;
-            stroke: currentColor;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-            stroke-width: 1.5;
-        }
-    `;
-    document.head.appendChild(style);
-}
-
 function getMediaImages(tweet) {
     return Array.from(tweet.querySelectorAll('img[src*="pbs.twimg.com/media"]'));
 }
@@ -123,14 +62,25 @@ function addDownloadButtonToTweet(tweet) {
     const actionBar = tweet.querySelector('div[role="group"]');
     if (!actionBar || actionBar.querySelector('.twitter-image-download-btn')) return false;
 
-    ensureDownloadButtonStyles();
     const button = document.createElement('button');
-    const label = getDownloadLabel();
     button.type = 'button';
-    button.setAttribute('aria-label', label);
-    button.title = label;
+    button.textContent = getButtonText();
+    button.setAttribute('aria-label', getDownloadLabel());
+    button.title = getDownloadLabel();
     button.className = 'twitter-image-download-btn';
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11"></path><path d="m8 10 4 4 4-4"></path><path d="M5 17v3h14v-3"></path></svg>';
+    button.style.cssText = `
+        block-size: 20px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: rgb(83, 100, 113);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 20px;
+        white-space: nowrap;
+    `;
 
     button.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -138,7 +88,23 @@ function addDownloadButtonToTweet(tweet) {
         void downloadImages(images);
     });
 
-    actionBar.appendChild(button);
+    const shareButton = Array.from(actionBar.querySelectorAll('button'))
+        .filter((element) => !element.classList.contains('twitter-image-download-btn'))
+        .at(-1);
+    let shareActionItem = shareButton;
+    while (shareActionItem?.parentElement && shareActionItem.parentElement !== actionBar) {
+        shareActionItem = shareActionItem.parentElement;
+    }
+
+    if (shareActionItem?.parentElement === actionBar) {
+        shareActionItem.style.display = 'flex';
+        shareActionItem.style.alignItems = 'center';
+        shareActionItem.style.gap = '12px';
+        shareActionItem.style.width = 'auto';
+        shareActionItem.appendChild(button);
+    } else {
+        actionBar.appendChild(button);
+    }
     tweet.setAttribute('data-download-button', 'true');
     return true;
 }
@@ -249,6 +215,11 @@ function formatFileName(format, image, url, imageIndex) {
 function getDownloadLabel() {
     const language = navigator.language || navigator.userLanguage;
     return language.startsWith('zh') ? '下载原图' : 'Download original images';
+}
+
+function getButtonText() {
+    const language = navigator.language || navigator.userLanguage;
+    return language.startsWith('zh') ? '下载原图' : 'Download Original';
 }
 
 addDownloadButton();
