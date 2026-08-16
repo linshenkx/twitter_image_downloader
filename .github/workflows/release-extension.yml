@@ -26,7 +26,7 @@ jobs:
 
       - name: Read extension version
         id: extension
-        run: echo "version=$(node -p \"require('./src/manifest.json').version\")" >> "$GITHUB_OUTPUT"
+        run: node -p "'version=' + require('./src/manifest.json').version" >> "$GITHUB_OUTPUT"
 
       - name: Build extension ZIP
         env:
