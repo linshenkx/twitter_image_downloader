@@ -4,7 +4,7 @@
         "description": "扩展名称"
     },
     "extension_description": {
-        "message": "为推特和 X 图片添加下载按钮，支持自定义文件名和默认下载目录下的子文件夹。",
+        "message": "支持从推文和图片查看器下载 X 原图，支持多图顺序下载与媒体文件名自定义。",
         "description": "扩展描述"
     }
 }

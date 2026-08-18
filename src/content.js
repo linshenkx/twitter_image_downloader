@@ -33,14 +33,14 @@ function requestDownload(request) {
     });
 }
 
-async function downloadImages(images) {
+async function downloadImages(images, startIndex = 0) {
     const options = await new Promise((resolve) => chrome.storage.sync.get(DEFAULT_DOWNLOAD_OPTIONS, resolve));
 
     // Start downloads one at a time, preserving the media order exposed by X.
     for (let index = 0; index < images.length; index += 1) {
         const image = images[index];
         const originalUrl = getOriginalImageUrl(image.src);
-        const fileName = formatFileName(options.fileNameFormat, image, originalUrl, index);
+        const fileName = formatFileName(options.fileNameFormat, image, originalUrl, startIndex + index);
 
         try {
             await requestDownload({
@@ -55,6 +55,10 @@ async function downloadImages(images) {
     }
 }
 
+function getDownloadIconMarkup() {
+    return '<svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="20"><path d="M12 3v11"></path><path d="m8 10 4 4 4-4"></path><path d="M5 17v3h14v-3"></path></svg>';
+}
+
 function addDownloadButtonToTweet(tweet) {
     const images = getMediaImages(tweet);
     if (images.length === 0) return false;
@@ -67,7 +71,7 @@ function addDownloadButtonToTweet(tweet) {
     button.setAttribute('aria-label', getDownloadLabel());
     button.title = getDownloadLabel();
     button.className = 'twitter-image-download-btn';
-    button.innerHTML = `<svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="20"><path d="M12 3v11"></path><path d="m8 10 4 4 4-4"></path><path d="M5 17v3h14v-3"></path></svg><span>${getButtonText()}</span>`;
+    button.innerHTML = `${getDownloadIconMarkup()}<span>${getButtonText()}</span>`;
     button.style.cssText = `
         display: inline-flex;
         align-items: center;
@@ -105,6 +109,56 @@ function addDownloadButtonToTweet(tweet) {
     return true;
 }
 
+function getViewerImageIndex() {
+    const match = window.location.pathname.match(/\/photo\/(\d+)/);
+    return match ? Math.max(0, Number.parseInt(match[1], 10) - 1) : 0;
+}
+
+function addDownloadButtonToViewer() {
+    const viewer = document.querySelector('[data-testid="swipe-to-dismiss"]');
+    if (!viewer || viewer.querySelector('.twitter-image-viewer-download-btn')) return false;
+
+    const image = viewer.querySelector('img[src*="pbs.twimg.com/media"]');
+    if (!image) return false;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', getDownloadLabel());
+    button.title = getDownloadLabel();
+    button.className = 'twitter-image-viewer-download-btn';
+    button.innerHTML = `${getDownloadIconMarkup()}<span>${getButtonText()}</span>`;
+    button.style.cssText = `
+        position: absolute;
+        inset-block-start: 12px;
+        inset-inline-start: 60px;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        block-size: 32px;
+        gap: 4px;
+        padding: 0 10px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 9999px;
+        background: rgba(15, 20, 25, 0.72);
+        color: #ffffff;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 20px;
+        white-space: nowrap;
+    `;
+
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        void downloadImages([image], getViewerImageIndex());
+    });
+
+    viewer.appendChild(button);
+    return true;
+}
+
 function addDownloadButton(retryCount = 0) {
     const tweets = document.querySelectorAll('article[data-testid="tweet"]:not([data-download-button])');
     let addedButtons = false;
@@ -126,10 +180,14 @@ function observeChanges() {
             if (mutation.type !== 'childList') continue;
 
             for (const node of mutation.addedNodes) {
-                if (node.nodeType === Node.ELEMENT_NODE &&
-                    (node.matches('article[data-testid="tweet"]') || node.querySelector('article[data-testid="tweet"]'))) {
+                if (node.nodeType !== Node.ELEMENT_NODE) continue;
+
+                if (node.matches('[data-testid="swipe-to-dismiss"]') || node.querySelector('[data-testid="swipe-to-dismiss"]')) {
+                    addDownloadButtonToViewer();
+                }
+
+                if (node.matches('article[data-testid="tweet"]') || node.querySelector('article[data-testid="tweet"]')) {
                     addDownloadButton();
-                    return;
                 }
             }
         }
@@ -182,12 +240,23 @@ function formatFileName(format, image, url, imageIndex) {
         }
     }
 
-    const ext = new URL(url).searchParams.get('format') || 'jpg';
+    if (userId === 'unknown' || tweetId === 'unknown') {
+        const currentTweet = window.location.pathname.match(/^\/([^/]+)\/status\/(\d+)/);
+        if (currentTweet) {
+            userId = userId === 'unknown' ? currentTweet[1] : userId;
+            tweetId = tweetId === 'unknown' ? currentTweet[2] : tweetId;
+        }
+    }
+
+    const media = getMediaMetadata(url);
     const replacements = {
         '<userid>': userId,
         '<tweetid>': tweetId,
         '<imageindex>': imageIndex,
-        '<ext>': ext,
+        '<mediaid>': media.id,
+        '<hash>': media.id,
+        '<filename>': media.filename,
+        '<ext>': media.ext,
         '<year>': now.getFullYear(),
         '<month>': (now.getMonth() + 1).toString().padStart(2, '0'),
         '<day>': now.getDate().toString().padStart(2, '0'),
@@ -201,11 +270,25 @@ function formatFileName(format, image, url, imageIndex) {
         fileName = fileName.replace(new RegExp(key, 'g'), value);
     }
 
-    if (!fileName.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
-        fileName += `.${ext}`;
+    if (!fileName.toLowerCase().endsWith(`.${media.ext.toLowerCase()}`)) {
+        fileName += `.${media.ext}`;
     }
 
     return fileName;
+}
+
+function getMediaMetadata(url) {
+    const parsedUrl = new URL(url);
+    const pathSegment = decodeURIComponent(parsedUrl.pathname.split('/').filter(Boolean).pop() || 'unknown');
+    const extensionMatch = pathSegment.match(/\.([a-z0-9]+)$/i);
+    const id = extensionMatch ? pathSegment.slice(0, -(extensionMatch[0].length)) : pathSegment;
+    const ext = parsedUrl.searchParams.get('format') || extensionMatch?.[1] || 'jpg';
+
+    return {
+        id,
+        ext,
+        filename: `${id}.${ext}`
+    };
 }
 
 function getDownloadLabel() {
@@ -220,6 +303,7 @@ function getButtonText() {
 
 
 addDownloadButton();
+addDownloadButtonToViewer();
 observeChanges();
 window.addEventListener('scroll', debounce(() => {
     addDownloadButton();

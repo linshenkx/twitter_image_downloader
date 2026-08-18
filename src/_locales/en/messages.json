@@ -4,7 +4,7 @@
         "description": "Extension name"
     },
     "extension_description": {
-        "message": "Adds a download button for Twitter & X images with organized filenames and download-folder subdirectories.",
+        "message": "Download X images from posts and the image viewer, with ordered batches and customizable media-based filenames.",
         "description": "Extension description"
     }
 }

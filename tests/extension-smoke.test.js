@@ -14,7 +14,10 @@ function loadContentScript(chrome) {
         createElement(tagName) {
             return {
                 tagName: tagName.toUpperCase(),
-                addEventListener() {},
+                addEventListener(eventName, callback) {
+                    this.listeners ??= {};
+                    this.listeners[eventName] = callback;
+                },
                 children: [],
                 appendChild(element) { this.children.push(element); },
                 setAttribute(name, value) { this[name] = value; },
@@ -22,7 +25,8 @@ function loadContentScript(chrome) {
             };
         },
         getElementById: (id) => headChildren.find((element) => element.id === id),
-        querySelectorAll: () => []
+        querySelectorAll: () => [],
+        querySelector: () => null
     };
     const context = vm.createContext({
         URL,
@@ -34,7 +38,7 @@ function loadContentScript(chrome) {
         navigator: { language: 'en-US' },
         setTimeout,
         clearTimeout,
-        window: { addEventListener() {} }
+        window: { addEventListener() {}, location: { pathname: '/NASA/status/123' } }
     });
 
     vm.runInContext(fs.readFileSync(path.join(repoRoot, 'src', 'content.js'), 'utf8'), context);
@@ -133,6 +137,64 @@ test('adds an icon-and-text download control after X native actions', () => {
     assert.match(actionBarChildren[0].children[0].innerHTML, /stroke="currentColor"/);
     assert.match(actionBarChildren[0].children[0].innerHTML, /Download Original/);
     assert.match(actionBarChildren[0].children[0].style.cssText, /border-radius: 9999px/);
+});
+
+test('exposes stable media URL naming variables', () => {
+    const chrome = {
+        runtime: { sendMessage() {} },
+        storage: { sync: { get(defaults, callback) { callback(defaults); } } }
+    };
+    const content = loadContentScript(chrome);
+
+    assert.equal(
+        content.formatFileName(
+            'Twitter/<mediaid>-<hash>-<filename>',
+            createImage('GpYxEgybkAAtWBy', 'jpeg'),
+            'https://pbs.twimg.com/media/GpYxEgybkAAtWBy?format=jpeg&name=orig',
+            0
+        ),
+        'Twitter/GpYxEgybkAAtWBy-GpYxEgybkAAtWBy-GpYxEgybkAAtWBy.jpeg'
+    );
+});
+
+test('adds a viewer download control and retains the current photo index', async () => {
+    const requests = [];
+    const chrome = {
+        runtime: {
+            sendMessage(request, callback) {
+                requests.push(request);
+                callback({ ok: true, downloadId: 1 });
+            }
+        },
+        storage: {
+            sync: {
+                get(defaults, callback) {
+                    callback({ ...defaults, fileNameFormat: 'Twitter/<tweetid>-<imageindex>.<ext>' });
+                }
+            }
+        }
+    };
+    const content = loadContentScript(chrome);
+    const viewerChildren = [];
+    const image = createImage('third', 'jpg');
+    const viewer = {
+        appendChild(element) { viewerChildren.push(element); },
+        querySelector(selector) {
+            if (selector === 'img[src*="pbs.twimg.com/media"]') return image;
+            return null;
+        }
+    };
+    content.window.location.pathname = '/NASA/status/123/photo/3';
+    content.document.querySelector = (selector) => selector === '[data-testid="swipe-to-dismiss"]' ? viewer : null;
+
+    assert.equal(content.addDownloadButtonToViewer(), true);
+    assert.equal(viewerChildren.length, 1);
+    assert.match(viewerChildren[0].style.cssText, /inset-inline-start: 60px/);
+    assert.match(viewerChildren[0].innerHTML, /Download Original/);
+
+    viewerChildren[0].listeners.click({ stopPropagation() {}, preventDefault() {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests[0].fileName, 'Twitter/123-2.jpg');
 });
 
 test('background starts a download with a relative forward-slash path', () => {

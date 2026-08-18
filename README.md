@@ -7,6 +7,7 @@
 - 一键下载Twitter帖子中的图片
 - 自定义文件名格式
 - 支持批量下载
+- 支持从图片查看器直接下载当前原图
 - 可选择是否显示"另存为"对话框
 - 支持中英文界面切换
 - 支持自定义文件名和 Chrome 默认下载目录下的子文件夹
@@ -50,13 +51,15 @@
 - `<year>` - 发推年份
 - `<month>` - 发推月份
 - `<day>` - 发推日期
-- `<username>` - 用户名
 - `<userid>` - 用户ID
 - `<tweetid>` - 推文ID
 - `<imageindex>` - 图片序号
+- `<mediaid>` - X 图片 URL 中的媒体 ID
+- `<hash>` - `<mediaid>` 的别名
+- `<filename>` - 原始媒体文件名，例如 `GpYxEgybkAAtWBy.jpeg`
 - `<ext>` - 文件扩展名
 
-例如：`Twitter/<username>/<year>-<month>-<day>-<imageindex>.<ext>`
+例如：`Twitter/<userid>/<year>-<month>-<day>-<imageindex>.<ext>`
 
 ## 支持的语言
 
