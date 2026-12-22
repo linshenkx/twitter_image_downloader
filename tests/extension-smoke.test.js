@@ -197,6 +197,220 @@ test('adds a viewer download control and retains the current photo index', async
     assert.equal(requests[0].fileName, 'Twitter/123-2.jpg');
 });
 
+test('supports X new DOM without data-testid, skips nested quoted articles, and picks the engagement group', async () => {
+    const requests = [];
+    const chrome = {
+        runtime: {
+            sendMessage(request, callback) {
+                requests.push(request);
+                callback({ ok: true, downloadId: requests.length });
+            }
+        },
+        storage: {
+            sync: {
+                get(defaults, callback) {
+                    callback({ ...defaults, fileNameFormat: 'Twitter/<userid>/<tweetid>-<imageindex>.<ext>' });
+                }
+            }
+        }
+    };
+    const content = loadContentScript(chrome);
+
+    const videoGroup = {
+        getAttribute(name) { return name === 'role' ? 'group' : null; },
+        closest(selector) { return selector === 'article' ? tweet : null; },
+        querySelector() { return null; },
+        appendChild() { throw new Error('Should not append to video group'); }
+    };
+    const actionBarChildren = [];
+    const engagementGroup = {
+        getAttribute(name) { return name === 'role' ? 'group' : null; },
+        closest(selector) { return selector === 'article' ? tweet : null; },
+        querySelector(selector) {
+            if (selector.includes('data-engagement-action')) return {};
+            return null;
+        },
+        appendChild(element) { actionBarChildren.push(element); }
+    };
+    const photoLink = {
+        getAttribute(name) { return name === 'href' ? '/9hills/status/2135029690108981368/photo/1' : null; },
+        href: 'https://x.com/9hills/status/2135029690108981368/photo/1'
+    };
+    const image = {
+        src: 'https://pbs.twimg.com/media/HaEl83cbcAA98pU?format=jpg&name=large',
+        closest(selector) {
+            if (selector === 'a[href*="/status/"]') return photoLink;
+            if (selector === 'article') return tweet;
+            return null;
+        }
+    };
+    const tweet = {
+        parentElement: { closest: () => null },
+        closest: () => null,
+        querySelectorAll(selector) {
+            if (selector === 'img[src*="pbs.twimg.com/media"]') return [image];
+            if (selector === 'div[role="group"]') return [videoGroup, engagementGroup];
+            return [];
+        },
+        querySelector() { return null; },
+        setAttribute() {}
+    };
+    const quotedTweet = {
+        parentElement: { closest: (selector) => selector === 'article' ? tweet : null },
+        closest: (selector) => selector === '[data-slot="embedded-tweet-frame"]' ? {} : null,
+        querySelectorAll() { return [image]; },
+        querySelector() { return null; },
+        setAttribute() { throw new Error('Should not process nested quoted article'); }
+    };
+
+    content.document.querySelectorAll = (selector) => selector === 'article' ? [tweet, quotedTweet] : [];
+
+    assert.equal(content.addDownloadButtonToAllTweets(), true);
+    assert.equal(actionBarChildren.length, 1);
+
+    actionBarChildren[0].children[0].listeners.click({ stopPropagation() {}, preventDefault() {} });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://pbs.twimg.com/media/HaEl83cbcAA98pU?format=jpg&name=orig');
+    assert.equal(requests[0].fileName, 'Twitter/9hills/2135029690108981368-0.jpg');
+});
+
+test('extracts userid and tweetid from X new DOM status links without time or role=link', () => {
+    const chrome = {
+        runtime: { sendMessage() {} },
+        storage: { sync: { get(defaults, callback) { callback(defaults); } } }
+    };
+    const content = loadContentScript(chrome);
+
+    const statusLink = {
+        getAttribute(name) { return name === 'href' ? '/ixiaowenz/status/2135183141002498311' : null; },
+        closest(selector) { return selector === 'article' ? article : null; }
+    };
+    const article = {
+        parentElement: null,
+        querySelector() { return null; },
+        querySelectorAll(selector) {
+            if (selector === 'a[href*="/status/"]') return [statusLink];
+            return [];
+        }
+    };
+    const image = {
+        src: 'https://pbs.twimg.com/media/HaGxv3YaoAALzQj?format=jpg&name=large',
+        closest(selector) {
+            if (selector === 'article') return article;
+            return null;
+        }
+    };
+
+    assert.equal(
+        content.formatFileName(
+            'Twitter/<userid>_<tweetid>_<imageindex>.<ext>',
+            image,
+            'https://pbs.twimg.com/media/HaGxv3YaoAALzQj?format=jpg&name=orig',
+            0
+        ),
+        'Twitter/ixiaowenz_2135183141002498311_0.jpg'
+    );
+});
+
+test('supports X new dialog viewer, ignores sidebar reply images, and tracks active carousel slide on click', async () => {
+    const requests = [];
+    const chrome = {
+        runtime: {
+            sendMessage(request, callback) {
+                requests.push(request);
+                callback({ ok: true, downloadId: requests.length });
+            }
+        },
+        storage: {
+            sync: {
+                get(defaults, callback) {
+                    callback({ ...defaults, fileNameFormat: 'Twitter/<userid>/<tweetid>-<imageindex>-<mediaid>.<ext>' });
+                }
+            }
+        }
+    };
+    const content = loadContentScript(chrome);
+
+    const slide1Image = {
+        src: 'https://pbs.twimg.com/media/SlideOne?format=jpg&name=large',
+        closest: () => null
+    };
+    const slide2Image = {
+        src: 'https://pbs.twimg.com/media/SlideTwo?format=png&name=large',
+        closest: () => null
+    };
+    const sidebarReplyImage = {
+        src: 'https://pbs.twimg.com/media/SidebarReply?format=jpg&name=large',
+        closest: (selector) => selector === 'article' ? {} : null
+    };
+
+    let activeSlideIndex = 0;
+    const slide1 = {
+        get inert() { return activeSlideIndex !== 0; },
+        getAttribute(name) { return name === 'aria-hidden' && activeSlideIndex !== 0 ? 'true' : null; },
+        closest: () => null,
+        querySelector(selector) { return selector.includes('pbs.twimg.com/media') ? slide1Image : null; }
+    };
+    const slide2 = {
+        get inert() { return activeSlideIndex !== 1; },
+        getAttribute(name) { return name === 'aria-hidden' && activeSlideIndex !== 1 ? 'true' : null; },
+        closest: () => null,
+        querySelector(selector) { return selector.includes('pbs.twimg.com/media') ? slide2Image : null; }
+    };
+
+    const dialogChildren = [];
+    const mediaDialog = {
+        appendChild(element) { dialogChildren.push(element); },
+        querySelector(selector) {
+            if (selector === '.twitter-image-viewer-download-btn') return dialogChildren[0] || null;
+            return null;
+        },
+        querySelectorAll(selector) {
+            if (selector === '[role="listitem"]') return [slide1, slide2];
+            if (selector === 'img[src*="pbs.twimg.com/media"]') return [slide1Image, slide2Image, sidebarReplyImage];
+            return [];
+        }
+    };
+
+    const videoOnlyDialogChildren = [];
+    const videoOnlyDialog = {
+        appendChild(element) { videoOnlyDialogChildren.push(element); },
+        querySelector() { return null; },
+        querySelectorAll(selector) {
+            if (selector === 'img[src*="pbs.twimg.com/media"]') return [sidebarReplyImage];
+            return [];
+        }
+    };
+
+    content.document.querySelector = () => null;
+    content.document.querySelectorAll = (selector) => selector === '[role="dialog"]' ? [videoOnlyDialog] : [];
+    assert.equal(content.addDownloadButtonToViewer(), false);
+    assert.equal(videoOnlyDialogChildren.length, 0);
+
+    content.window.location.pathname = '/9hills/status/2135029690108981368/photo/1';
+    content.document.querySelectorAll = (selector) => selector === '[role="dialog"]' ? [mediaDialog] : [];
+
+    assert.equal(content.addDownloadButtonToViewer(), true);
+    assert.equal(dialogChildren.length, 1);
+
+    // Click on slide 1
+    dialogChildren[0].listeners.click({ stopPropagation() {}, preventDefault() {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests[0].url, 'https://pbs.twimg.com/media/SlideOne?format=jpg&name=orig');
+    assert.equal(requests[0].fileName, 'Twitter/9hills/2135029690108981368-0-SlideOne.jpg');
+
+    // Switch carousel to slide 2 without remounting the dialog
+    activeSlideIndex = 1;
+    content.window.location.pathname = '/9hills/status/2135029690108981368/photo/2';
+
+    dialogChildren[0].listeners.click({ stopPropagation() {}, preventDefault() {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests[1].url, 'https://pbs.twimg.com/media/SlideTwo?format=png&name=orig');
+    assert.equal(requests[1].fileName, 'Twitter/9hills/2135029690108981368-1-SlideTwo.png');
+});
+
 test('background starts a download with a relative forward-slash path', () => {
     let listener;
     let downloadOptions;
