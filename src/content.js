@@ -146,11 +146,19 @@ function addDownloadButtonToTweet(tweet) {
 
     const actionItem = document.createElement('div');
     actionItem.className = 'twitter-image-download-action-item';
-    actionItem.style.cssText = 'display: flex; align-self: center; align-items: center; flex: 0 0 auto; block-size: 26px; margin-inline-start: 16px;';
+    actionItem.style.cssText = 'display: flex; align-self: center; align-items: center; flex: 0 0 auto; order: 99; block-size: 26px; margin-inline-start: 16px;';
     actionItem.appendChild(button);
 
-    // Keep X's native buttons adjacent; the extension action follows Share as a trailing text link.
-    actionBar.appendChild(actionItem);
+    // Keep X's native trailing control as actionBar.lastElementChild so other X extensions
+    // that clone the last button/group do not clone our pill; `order: 99` keeps it visually trailing.
+    const trailingAnchor = actionBar.children && actionBar.children.length >= 2
+        ? actionBar.lastElementChild
+        : null;
+    if (trailingAnchor && typeof actionBar.insertBefore === 'function') {
+        actionBar.insertBefore(actionItem, trailingAnchor);
+    } else {
+        actionBar.appendChild(actionItem);
+    }
     tweet.setAttribute('data-download-button', 'true');
     return true;
 }

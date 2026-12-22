@@ -131,6 +131,7 @@ test('adds an icon-and-text download control after X native actions', () => {
     assert.equal(actionBarChildren[0].tagName, 'DIV');
     assert.match(actionBarChildren[0].style.cssText, /block-size: 26px/);
     assert.match(actionBarChildren[0].style.cssText, /align-self: center/);
+    assert.match(actionBarChildren[0].style.cssText, /order: 99/);
     assert.match(actionBarChildren[0].style.cssText, /margin-inline-start: 16px/);
     assert.equal(actionBarChildren[0].children[0]['aria-label'], 'Download original images');
     assert.match(actionBarChildren[0].children[0].innerHTML, /<svg/);
@@ -223,14 +224,26 @@ test('supports X new DOM without data-testid, skips nested quoted articles, and 
         appendChild() { throw new Error('Should not append to video group'); }
     };
     const actionBarChildren = [];
+    const replySlot = { id: 'reply' };
+    const shareSlot = { id: 'share' };
     const engagementGroup = {
+        children: [replySlot, shareSlot],
+        get lastElementChild() { return this.children[this.children.length - 1]; },
         getAttribute(name) { return name === 'role' ? 'group' : null; },
         closest(selector) { return selector === 'article' ? tweet : null; },
         querySelector(selector) {
             if (selector.includes('data-engagement-action')) return {};
             return null;
         },
-        appendChild(element) { actionBarChildren.push(element); }
+        insertBefore(element, referenceNode) {
+            const index = this.children.indexOf(referenceNode);
+            this.children.splice(index, 0, element);
+            actionBarChildren.push(element);
+        },
+        appendChild(element) {
+            this.children.push(element);
+            actionBarChildren.push(element);
+        }
     };
     const photoLink = {
         getAttribute(name) { return name === 'href' ? '/9hills/status/2135029690108981368/photo/1' : null; },
@@ -267,6 +280,8 @@ test('supports X new DOM without data-testid, skips nested quoted articles, and 
 
     assert.equal(content.addDownloadButtonToAllTweets(), true);
     assert.equal(actionBarChildren.length, 1);
+    assert.equal(engagementGroup.lastElementChild, shareSlot);
+    assert.equal(engagementGroup.children[1], actionBarChildren[0]);
 
     actionBarChildren[0].children[0].listeners.click({ stopPropagation() {}, preventDefault() {} });
     await new Promise((resolve) => setImmediate(resolve));
